@@ -24,6 +24,7 @@ import { useImportWorkflow } from './app/useImportWorkflow';
 import { useProjectLifecycle } from './app/useProjectLifecycle';
 import { useWorkspaceActions } from './app/useWorkspaceActions';
 import type { AppResource, ChatMessage, ResizeState } from './app/types';
+import { S } from './styles';
 
 export default function App() {
   // Restore active project from localStorage on mount
@@ -449,41 +450,45 @@ export default function App() {
   if (!tool) {
     const iw = importWorkflow;
     return (
-      <ProjectLauncher
-        savedProjects={savedProjects}
-        detectedTools={detectedTools}
-        projectName={projectName}
-        showImportWizard={iw.showImportWizard}
-        importTab={iw.importTab}
-        browsePath={iw.browsePath}
-        browseParent={iw.browseParent}
-        browseEntries={iw.browseEntries}
-        importPreview={iw.importPreview}
-        importLoading={iw.importLoading}
-        topologyDesc={iw.topologyDesc}
-        topologyProvider={iw.topologyProvider}
-        visionImages={iw.visionImages}
-        visionError={iw.visionError}
-        catalogResources={catalogResources}
-        onProjectNameChange={setProjectName}
-        onCreateProject={projectLifecycle.handleCreateProject}
-        onOpenProject={projectLifecycle.openProject}
-        onRevealProject={(name) => api.revealProject(name).catch(() => {})}
-        onDeleteProject={handleDeleteSavedProject}
-        onStartImportBrowse={iw.startImportBrowse}
-        onStartTopology={iw.startTopologyBuilder}
-        onImportTabChange={iw.setImportTab}
-        onBrowseLoaded={iw.handleBrowseLoaded}
-        onImportPreviewChange={iw.setImportPreview}
-        onImportLoadingChange={iw.setImportLoading}
-        onTopologyDescChange={iw.setTopologyDesc}
-        onTopologyProviderChange={iw.setTopologyProvider}
-        onVisionImagesChange={iw.setVisionImages}
-        onVisionErrorChange={iw.setVisionError}
-        onGenerateTopology={iw.handleGenerateTopology}
-        onImportToCanvas={iw.handleImportToCanvas}
-        onCloseImportWizard={iw.closeImportWizard}
-      />
+      <>
+        <ProjectLauncher
+          savedProjects={savedProjects}
+          detectedTools={detectedTools}
+          projectName={projectName}
+          showImportWizard={iw.showImportWizard}
+          importTab={iw.importTab}
+          browsePath={iw.browsePath}
+          browseParent={iw.browseParent}
+          browseEntries={iw.browseEntries}
+          importPreview={iw.importPreview}
+          importLoading={iw.importLoading}
+          topologyDesc={iw.topologyDesc}
+          topologyProvider={iw.topologyProvider}
+          visionImages={iw.visionImages}
+          visionError={iw.visionError}
+          catalogResources={catalogResources}
+          onProjectNameChange={setProjectName}
+          onCreateProject={projectLifecycle.handleCreateProject}
+          onOpenProject={projectLifecycle.openProject}
+          onRevealProject={(name) => api.revealProject(name).catch(() => {})}
+          onDeleteProject={handleDeleteSavedProject}
+          onStartImportBrowse={iw.startImportBrowse}
+          onStartTopology={iw.startTopologyBuilder}
+          onImportTabChange={iw.setImportTab}
+          onBrowseLoaded={iw.handleBrowseLoaded}
+          onImportPreviewChange={iw.setImportPreview}
+          onImportLoadingChange={iw.setImportLoading}
+          onTopologyDescChange={iw.setTopologyDesc}
+          onTopologyProviderChange={iw.setTopologyProvider}
+          onVisionImagesChange={iw.setVisionImages}
+          onVisionErrorChange={iw.setVisionError}
+          onGenerateTopology={iw.handleGenerateTopology}
+          onImportToCanvas={iw.handleImportToCanvas}
+          onCloseImportWizard={iw.closeImportWizard}
+        />
+        {/* above the import dialog, which can be refused for the same reasons */}
+        {notification && <div role="status" style={{ ...S.notification, zIndex: 210 }}>{notification}</div>}
+      </>
     );
   }
 
