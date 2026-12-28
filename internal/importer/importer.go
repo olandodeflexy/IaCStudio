@@ -1,6 +1,7 @@
 package importer
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -28,21 +29,13 @@ func BrowseDir(dir string) ([]FileEntry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid path: %w", err)
 	}
-	// Links are resolved before the check, so that a link inside the home
-	// directory can't lead out of it.
-	resolved, err := filepath.EvalSymlinks(asked)
-	if err != nil {
-		return nil, fmt.Errorf("cannot read directory: %w", err)
-	}
 
 	// Safety: restrict to home directory
+	resolved := asked
 	if asked != "/" {
-		home, err := resolvedHomeDir()
+		resolved, err = resolveWithinHome(asked)
 		if err != nil {
 			return nil, err
-		}
-		if !isWithin(home, resolved) {
-			return nil, fmt.Errorf("browsing restricted to home directory")
 		}
 	}
 
@@ -94,21 +87,40 @@ func BrowseDir(dir string) ([]FileEntry, error) {
 	return result, nil
 }
 
-func resolvedHomeDir() (string, error) {
+var errOutsideHome = errors.New("browsing restricted to home directory")
+
+// resolveWithinHome resolves the links in path, which must be absolute, and
+// refuses it unless it stays in the home directory.
+func resolveWithinHome(path string) (string, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", fmt.Errorf("finding home directory: %w", err)
 	}
-	resolved, err := filepath.EvalSymlinks(home)
+	resolvedHome, err := filepath.EvalSymlinks(home)
 	if err != nil {
 		return "", fmt.Errorf("resolving home directory: %w", err)
 	}
-	return filepath.Abs(resolved)
+
+	// Check the path as written first. Resolving links reads the disk, and on
+	// Windows it contacts the server of a network path, so that must not happen
+	// for a path outside the home directory.
+	if !isWithin(home, path) && !isWithin(resolvedHome, path) {
+		return "", errOutsideHome
+	}
+
+	// Check again without links: one inside the home directory can lead out.
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", fmt.Errorf("cannot read directory: %w", err)
+	}
+	if !isWithin(resolvedHome, resolved) {
+		return "", errOutsideHome
+	}
+	return resolved, nil
 }
 
 // isWithin reports whether path is root or lies below it. It compares whole
-// path parts, so /x/home-two is not within /x/home. Both paths must be
-// absolute and have their links resolved.
+// path parts, so /x/home-two is not within /x/home. It does not resolve links.
 func isWithin(root, path string) bool {
 	rel, err := filepath.Rel(root, path)
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))

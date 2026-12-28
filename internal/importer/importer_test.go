@@ -74,6 +74,8 @@ func TestBrowseDirRefusesFoldersOutsideHome(t *testing.T) {
 	}{
 		{name: "unrelated folder", dir: filepath.Join(root, "other")},
 		{name: "parent of home", dir: root},
+		// Refused like any other, so that the answer doesn't tell what exists there.
+		{name: "missing folder", dir: filepath.Join(root, "missing")},
 		{name: "name starts like home", dir: filepath.Join(root, "home-two")},
 		{name: "dots leading out", dir: home + "/infra/../../home-two"},
 		{name: "link leading out", dir: filepath.Join(home, "link-out")},
