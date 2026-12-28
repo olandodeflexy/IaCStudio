@@ -2745,6 +2745,11 @@ func NewRouterWithOptions(hub *Hub, fw *watcher.FileWatcher, aiClient *ai.Client
 			return
 		}
 
+		if err := importer.CheckImportDir(req.Path, projectsDir); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+
 		project, err := importer.ScanProject(req.Path)
 		if err != nil {
 			http.Error(w, err.Error(), 500)

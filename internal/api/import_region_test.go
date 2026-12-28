@@ -85,6 +85,7 @@ resource "google_storage_bucket" "logs" {
 			if err := os.WriteFile(filepath.Join(originalDir, "main.tf"), []byte(tt.original), 0o644); err != nil {
 				t.Fatalf("write original project: %v", err)
 			}
+			useHome(t, originalDir) // only folders in the home and projects folders can be imported
 			router := fullRouterForTest(t, projectsDir)
 
 			found := importFolder(t, router, originalDir)
