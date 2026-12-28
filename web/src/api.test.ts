@@ -1646,6 +1646,45 @@ describe('api.createRollbackPullRequest', () => {
   });
 });
 
+describe('api.createProject', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function stubServer() {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ name: 'demo', path: '/projects/demo', tool: 'terraform' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  it('sends only the name and the tool by default', async () => {
+    const fetchMock = stubServer();
+
+    await api.createProject('demo', 'terraform');
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ name: 'demo', tool: 'terraform' });
+  });
+
+  it('sends the provider settings of an imported project', async () => {
+    const fetchMock = stubServer();
+
+    await api.createProject('demo', 'terraform', { provider: 'google', region: 'europe-west1', project_id: 'example-shop-dev' });
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      name: 'demo',
+      tool: 'terraform',
+      provider: 'google',
+      region: 'europe-west1',
+      project_id: 'example-shop-dev',
+    });
+  });
+});
+
 describe('api.suggest', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

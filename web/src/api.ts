@@ -77,9 +77,18 @@ export interface FileEntry {
   children?: number;
 }
 
+// Where a new project starts. Without these the server uses AWS in us-east-1.
+export interface ProviderSettings {
+  provider?: string;
+  region?: string;
+  project_id?: string;
+}
+
 export interface ImportResult {
   tool: string;
   provider: string;
+  region?: string;
+  project_id?: string;
   files: { path: string; name: string; type: string; size: number }[];
   resources: Resource[];
   edges: { from_id: string; to_id: string; field: string }[];
@@ -1174,11 +1183,11 @@ export const api = {
   },
 
   // Create a new project
-  async createProject(name: string, tool: string): Promise<Project> {
+  async createProject(name: string, tool: string, settings: ProviderSettings = {}): Promise<Project> {
     const res = await fetch(`${BASE}/api/projects`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, tool }),
+      body: JSON.stringify({ name, tool, ...settings }),
     });
     return (await check(res)).json();
   },

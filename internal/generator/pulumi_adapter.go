@@ -22,7 +22,7 @@ func (g *PulumiGenerator) Generate(resources []parser.Resource) (string, error) 
 	}), nil
 }
 
-func (g *PulumiGenerator) WriteScaffold(dir string) error {
+func (g *PulumiGenerator) WriteScaffold(dir string, _ ScaffoldOptions) error {
 	name := pulumigen.ProjectNameFromDir(dir)
 	files, err := pulumigen.GenerateProject(pulumigen.ProjectConfig{
 		Name:         name,

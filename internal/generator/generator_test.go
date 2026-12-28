@@ -224,7 +224,7 @@ func TestHCLGenerator_WriteScaffold(t *testing.T) {
 	dir := t.TempDir()
 	gen := &HCLGenerator{tool: "terraform"}
 
-	if err := gen.WriteScaffold(dir); err != nil {
+	if err := gen.WriteScaffold(dir, ScaffoldOptions{}); err != nil {
 		t.Fatalf("WriteScaffold failed: %v", err)
 	}
 
@@ -241,7 +241,7 @@ func TestYAMLGenerator_WriteScaffold(t *testing.T) {
 	dir := t.TempDir()
 	gen := &YAMLGenerator{}
 
-	if err := gen.WriteScaffold(dir); err != nil {
+	if err := gen.WriteScaffold(dir, ScaffoldOptions{}); err != nil {
 		t.Fatalf("WriteScaffold failed: %v", err)
 	}
 
