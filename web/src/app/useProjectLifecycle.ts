@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
-import { api, type Resource, type ToolInfo } from '../api';
+import { api, ApiError, type Resource, type ToolInfo } from '../api';
 import type { SavedProject } from '../components/ProjectLauncher';
 import type { CanvasMode } from '../components/Canvas';
 import { envForResourceLoad, shouldParseResourcesFromDisk } from '../projectLoad';
@@ -218,6 +218,17 @@ export function useProjectLifecycle({
   }, [buildPersistedState, hasCreatedProject, initialLoadDone, projectId, resetNodes, setActiveEnvironment, setCanvasMode, setChatMessages, setEdges, setLayeredProject, setProjectLayoutMeta, setSavedProjects, setTerminalOutput, setTool]);
 
   const handleCreateProject = useCallback(async (selectedTool: string) => {
+    try {
+      await api.createProject(projectName, selectedTool);
+    } catch (err: unknown) {
+      if (err instanceof ApiError) {
+        // The server refused, usually because the name is taken. Opening the
+        // workspace anyway would save an empty canvas over that project.
+        showNotification(`Can't create "${projectName}": ${err.message.trim()}`, 5000);
+        return;
+      }
+      // Backend might not be running, continue with local-only mode.
+    }
     setTool(selectedTool);
     setProjectLayoutMeta(null);
     setLayeredProject(null);
@@ -226,12 +237,7 @@ export function useProjectLifecycle({
     setProjectId(projectName);
     hasCreatedProject.current = true;
     initialLoadDone.current = true;
-    try {
-      await api.createProject(projectName, selectedTool);
-    } catch {
-      // Backend might not be running, continue with local-only mode.
-    }
-  }, [hasCreatedProject, initialLoadDone, projectName, setActiveEnvironment, setCanvasMode, setLayeredProject, setProjectId, setProjectLayoutMeta, setTool]);
+  }, [hasCreatedProject, initialLoadDone, projectName, setActiveEnvironment, setCanvasMode, setLayeredProject, setProjectId, setProjectLayoutMeta, setTool, showNotification]);
 
   return { openProject, handleBackToProjectSelect, handleCreateProject };
 }
