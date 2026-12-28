@@ -33,7 +33,14 @@ func BrowseDir(dir string) ([]FileEntry, error) {
 	// Safety: restrict to home directory
 	resolved := asked
 	if asked != "/" {
-		resolved, err = resolveWithinHome(asked)
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return nil, fmt.Errorf("finding home directory: %w", err)
+		}
+		resolved, err = resolveWithin(asked, home)
+		if errors.Is(err, errOutside) {
+			return nil, fmt.Errorf("browsing restricted to home directory")
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -87,36 +94,65 @@ func BrowseDir(dir string) ([]FileEntry, error) {
 	return result, nil
 }
 
-var errOutsideHome = errors.New("browsing restricted to home directory")
-
-// resolveWithinHome resolves the links in path, which must be absolute, and
-// refuses it unless it stays in the home directory.
-func resolveWithinHome(path string) (string, error) {
-	home, err := os.UserHomeDir()
+// CheckImportDir refuses a directory to import unless it is in the user's home
+// directory or in the projects directory.
+func CheckImportDir(dir, projectsDir string) error {
+	asked, err := filepath.Abs(dir)
 	if err != nil {
-		return "", fmt.Errorf("finding home directory: %w", err)
+		return fmt.Errorf("invalid path: %w", err)
 	}
-	resolvedHome, err := filepath.EvalSymlinks(home)
-	if err != nil {
-		return "", fmt.Errorf("resolving home directory: %w", err)
+	roots := []string{projectsDir}
+	// A service can run without a home directory. Then only projectsDir counts.
+	if home, err := os.UserHomeDir(); err == nil {
+		roots = append(roots, home)
+	}
+	_, err = resolveWithin(asked, roots...)
+	if errors.Is(err, errOutside) {
+		return fmt.Errorf("import restricted to the home directory and the projects directory")
+	}
+	return err
+}
+
+var errOutside = errors.New("path is outside the allowed directories")
+
+// resolveWithin resolves the links in path, which must be absolute. It returns
+// errOutside unless the path stays in one of the root directories.
+func resolveWithin(path string, roots ...string) (string, error) {
+	var resolvedRoots []string
+	insideAsWritten := false
+	for _, root := range roots {
+		absRoot, err := filepath.Abs(root)
+		if err != nil {
+			return "", fmt.Errorf("resolving %s: %w", root, err)
+		}
+		resolvedRoot, err := filepath.EvalSymlinks(absRoot)
+		if err != nil {
+			continue // a root that can't be read has nothing to offer
+		}
+		resolvedRoots = append(resolvedRoots, resolvedRoot)
+		if isWithin(absRoot, path) || isWithin(resolvedRoot, path) {
+			insideAsWritten = true
+		}
 	}
 
 	// Check the path as written first. Resolving links reads the disk, and on
 	// Windows it contacts the server of a network path, so that must not happen
-	// for a path outside the home directory.
-	if !isWithin(home, path) && !isWithin(resolvedHome, path) {
-		return "", errOutsideHome
+	// for a path outside the roots.
+	if !insideAsWritten {
+		return "", errOutside
 	}
 
-	// Check again without links: one inside the home directory can lead out.
+	// Check again without links: one inside a root can lead out.
 	resolved, err := filepath.EvalSymlinks(path)
 	if err != nil {
 		return "", fmt.Errorf("cannot read directory: %w", err)
 	}
-	if !isWithin(resolvedHome, resolved) {
-		return "", errOutsideHome
+	for _, root := range resolvedRoots {
+		if isWithin(root, resolved) {
+			return resolved, nil
+		}
 	}
-	return resolved, nil
+	return "", errOutside
 }
 
 // isWithin reports whether path is root or lies below it. It compares whole
@@ -156,6 +192,8 @@ type DetectedEdge struct {
 
 // ScanProject scans a directory, detects the IaC tool, parses all files,
 // and reconstructs the topology by inferring connections from references.
+// It reads any directory: check one that comes from a request with
+// CheckImportDir first.
 func ScanProject(dir string) (*DetectedProject, error) {
 	resolved, err := filepath.Abs(dir)
 	if err != nil {
