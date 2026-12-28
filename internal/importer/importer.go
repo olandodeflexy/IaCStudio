@@ -24,16 +24,26 @@ type FileEntry struct {
 // BrowseDir lists the contents of a directory for the file browser.
 // Restricts browsing to the user's home directory and below for safety.
 func BrowseDir(dir string) ([]FileEntry, error) {
-	// Resolve symlinks and normalize
-	resolved, err := filepath.Abs(dir)
+	asked, err := filepath.Abs(dir)
 	if err != nil {
 		return nil, fmt.Errorf("invalid path: %w", err)
 	}
+	// Links are resolved before the check, so that a link inside the home
+	// directory can't lead out of it.
+	resolved, err := filepath.EvalSymlinks(asked)
+	if err != nil {
+		return nil, fmt.Errorf("cannot read directory: %w", err)
+	}
 
 	// Safety: restrict to home directory
-	home, _ := os.UserHomeDir()
-	if !strings.HasPrefix(resolved, home) && resolved != "/" && resolved != home {
-		return nil, fmt.Errorf("browsing restricted to home directory")
+	if asked != "/" {
+		home, err := resolvedHomeDir()
+		if err != nil {
+			return nil, err
+		}
+		if !isWithin(home, resolved) {
+			return nil, fmt.Errorf("browsing restricted to home directory")
+		}
 	}
 
 	entries, err := os.ReadDir(resolved)
@@ -54,7 +64,7 @@ func BrowseDir(dir string) ([]FileEntry, error) {
 
 		entry := FileEntry{
 			Name:  e.Name(),
-			Path:  filepath.Join(resolved, e.Name()),
+			Path:  filepath.Join(asked, e.Name()),
 			IsDir: e.IsDir(),
 			Ext:   filepath.Ext(e.Name()),
 		}
@@ -82,6 +92,26 @@ func BrowseDir(dir string) ([]FileEntry, error) {
 	})
 
 	return result, nil
+}
+
+func resolvedHomeDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("finding home directory: %w", err)
+	}
+	resolved, err := filepath.EvalSymlinks(home)
+	if err != nil {
+		return "", fmt.Errorf("resolving home directory: %w", err)
+	}
+	return filepath.Abs(resolved)
+}
+
+// isWithin reports whether path is root or lies below it. It compares whole
+// path parts, so /x/home-two is not within /x/home. Both paths must be
+// absolute and have their links resolved.
+func isWithin(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // DetectedProject describes what was found when scanning a directory.
