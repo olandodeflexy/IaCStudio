@@ -1055,7 +1055,8 @@ export const api = {
   async browse(path?: string): Promise<{ path: string; parent: string; entries: FileEntry[] }> {
     const params = path ? `?path=${encodeURIComponent(path)}` : '';
     const res = await fetch(`${BASE}/api/browse${params}`);
-    return (await check(res)).json();
+    const listing = await (await check(res)).json();
+    return { ...listing, entries: Array.isArray(listing.entries) ? listing.entries : [] };
   },
 
   // Import an existing project
@@ -1065,7 +1066,13 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path }),
     });
-    return (await check(res)).json();
+    const project = await (await check(res)).json();
+    return {
+      ...project,
+      files: Array.isArray(project.files) ? project.files : [],
+      resources: Array.isArray(project.resources) ? project.resources : [],
+      edges: Array.isArray(project.edges) ? project.edges : [],
+    };
   },
 
   // AI topology builder (async — result comes via WebSocket)
