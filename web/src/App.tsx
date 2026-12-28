@@ -393,7 +393,17 @@ export default function App() {
     });
   }, []);
   useEffect(() => {
-    if (!tool || !hasCreatedProject.current || !projectId) return;
+    if (!tool) {
+      // The project was closed: write what is still waiting and forget its
+      // scope. The next project is a new one, not a switch of environment, so
+      // its first write must not be skipped.
+      clearTimeout(syncTimer.current);
+      syncTimer.current = undefined;
+      flushPendingSync();
+      lastSyncScope.current = '';
+      return;
+    }
+    if (!hasCreatedProject.current || !projectId) return;
     if (unresolvedHybridEnv) {
       clearTimeout(syncTimer.current);
       syncTimer.current = undefined;
