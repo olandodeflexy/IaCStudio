@@ -41,7 +41,7 @@ func BrowseDir(dir string) ([]FileEntry, error) {
 		return nil, fmt.Errorf("cannot read directory: %w", err)
 	}
 
-	var result []FileEntry
+	result := []FileEntry{}
 	for _, e := range entries {
 		// Skip hidden files/dirs except .terraform
 		if strings.HasPrefix(e.Name(), ".") && e.Name() != ".terraform" {
@@ -126,7 +126,13 @@ func ScanProject(dir string) (*DetectedProject, error) {
 		return nil, fmt.Errorf("path is not a directory")
 	}
 
-	project := &DetectedProject{}
+	// Start with empty lists, not nil: nil is encoded as null, and the web
+	// interface expects lists.
+	project := &DetectedProject{
+		Files:     []ProjectFile{},
+		Resources: []parser.Resource{},
+		Edges:     []DetectedEdge{},
+	}
 
 	// Scan for files
 	var tfFiles, ymlFiles []string
@@ -257,11 +263,10 @@ func detectProvider(resources []parser.Resource) string {
 }
 
 func inferConnections(resources []parser.Resource, tool string) []DetectedEdge {
+	edges := []DetectedEdge{}
 	if tool == "ansible" {
-		return nil // Ansible tasks don't have structural references
+		return edges // Ansible tasks don't have structural references
 	}
-
-	var edges []DetectedEdge
 
 	// Build catalog connection rules
 	cat := catalog.GetCatalog(tool)

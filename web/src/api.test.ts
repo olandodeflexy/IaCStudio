@@ -1063,6 +1063,55 @@ describe('api.listProjectStates', () => {
   });
 });
 
+describe('api.browse', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns an empty list when the server sends null entries', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ path: '/home/demo/empty', parent: '/home/demo', entries: null }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ));
+
+    await expect(api.browse('/home/demo/empty')).resolves.toEqual({
+      path: '/home/demo/empty',
+      parent: '/home/demo',
+      entries: [],
+    });
+  });
+});
+
+describe('api.importProject', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns empty lists when the server sends null lists', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({
+        tool: 'unknown',
+        provider: '',
+        files: null,
+        resources: null,
+        edges: null,
+        summary: 'No Terraform (.tf) or Ansible (.yml) files found in this directory.',
+      }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    ));
+
+    await expect(api.importProject('/home/demo/empty')).resolves.toMatchObject({
+      files: [],
+      resources: [],
+      edges: [],
+    });
+  });
+});
+
 describe('api.runCommand', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
