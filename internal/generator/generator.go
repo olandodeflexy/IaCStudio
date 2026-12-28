@@ -13,7 +13,7 @@ import (
 // Generator produces IaC code from structured resources.
 type Generator interface {
 	Generate(resources []parser.Resource) (string, error)
-	WriteScaffold(dir string) error
+	WriteScaffold(dir string, opts ScaffoldOptions) error
 	FileExtension() string
 }
 
@@ -352,21 +352,11 @@ func isHCLIdentifier(s string) bool {
 	return s != ""
 }
 
-func (g *HCLGenerator) WriteScaffold(dir string) error {
+func (g *HCLGenerator) WriteScaffold(dir string, opts ScaffoldOptions) error {
+	providerBlock, providerVariables := scaffoldProvider(opts)
 	files := map[string]string{
-		"main.tf": fmt.Sprintf(`# %s project managed by IaC Studio
-
-provider "aws" {
-  region = var.region
-}
-`, g.tool),
-		"variables.tf": `variable "region" {
-  description = "AWS region"
-  type        = string
-  default     = "us-east-1"
-}
-
-variable "environment" {
+		"main.tf": fmt.Sprintf("# %s project managed by IaC Studio\n\n%s", g.tool, providerBlock),
+		"variables.tf": providerVariables + `variable "environment" {
   description = "Environment name"
   type        = string
   default     = "dev"
@@ -431,7 +421,7 @@ func (g *YAMLGenerator) Generate(resources []parser.Resource) (string, error) {
 	return b.String(), nil
 }
 
-func (g *YAMLGenerator) WriteScaffold(dir string) error {
+func (g *YAMLGenerator) WriteScaffold(dir string, _ ScaffoldOptions) error {
 	files := map[string]string{
 		"site.yml": `# Ansible playbook managed by IaC Studio
 ---

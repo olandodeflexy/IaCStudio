@@ -1278,9 +1278,14 @@ func NewRouterWithOptions(hub *Hub, fw *watcher.FileWatcher, aiClient *ai.Client
 		var req struct {
 			Name string `json:"name"`
 			Tool string `json:"tool"` // terraform | opentofu | ansible
+			generator.ScaffoldOptions
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "invalid request", 400)
+			return
+		}
+		if err := req.Validate(); err != nil {
+			http.Error(w, err.Error(), 400)
 			return
 		}
 
@@ -1303,7 +1308,7 @@ func NewRouterWithOptions(hub *Hub, fw *watcher.FileWatcher, aiClient *ai.Client
 
 		// Generate initial files based on tool
 		gen := generator.ForTool(req.Tool)
-		if err := gen.WriteScaffold(projectPath); err != nil {
+		if err := gen.WriteScaffold(projectPath, req.ScaffoldOptions); err != nil {
 			http.Error(w, err.Error(), 500)
 			return
 		}

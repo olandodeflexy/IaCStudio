@@ -88,6 +88,8 @@ func BrowseDir(dir string) ([]FileEntry, error) {
 type DetectedProject struct {
 	Tool       string            `json:"tool"`        // terraform | opentofu | ansible | unknown
 	Provider   string            `json:"provider"`    // aws | google | azurerm | multi
+	Region     string            `json:"region,omitempty"`     // from the default provider block; empty when unclear
+	ProjectID  string            `json:"project_id,omitempty"` // Google Cloud only; empty when unclear
 	Files      []ProjectFile     `json:"files"`       // relevant files found
 	Resources  []parser.Resource `json:"resources"`   // parsed resources
 	Edges      []DetectedEdge    `json:"edges"`       // inferred connections
@@ -214,9 +216,16 @@ func ScanProject(dir string) (*DetectedProject, error) {
 	// Infer connections from resource references
 	project.Edges = inferConnections(project.Resources, project.Tool)
 
+	// Take over the region, so that the new project starts in the same place
+	addProviderSettings(project, resolved, tfFiles)
+
 	// Generate summary
-	project.Summary = fmt.Sprintf("Found %d resources across %d files (%s, %s provider)",
-		len(project.Resources), countFilesByType(project.Files, project.Tool), project.Tool, project.Provider)
+	location := ""
+	if project.Region != "" {
+		location = ", " + project.Region
+	}
+	project.Summary = fmt.Sprintf("Found %d resources across %d files (%s, %s provider%s)",
+		len(project.Resources), countFilesByType(project.Files, project.Tool), project.Tool, project.Provider, location)
 
 	return project, nil
 }

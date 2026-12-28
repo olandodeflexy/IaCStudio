@@ -148,7 +148,11 @@ export function useImportWorkflow({
   const handleImportToCanvas = useCallback(async (preview: ImportResult) => {
     const selectedTool = preview.tool === 'opentofu' ? 'opentofu' : preview.tool === 'ansible' ? 'ansible' : 'terraform';
     try {
-      await api.createProject(projectName, selectedTool);
+      await api.createProject(projectName, selectedTool, {
+        provider: preview.provider,
+        region: preview.region,
+        project_id: preview.project_id,
+      });
     } catch (err: unknown) {
       showNotification(`Import failed: ${errorMessage(err, 'Unable to create project')}`, 5000);
       return;
